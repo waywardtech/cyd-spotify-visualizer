@@ -584,7 +584,7 @@ void pollCurrentlyPlaying() {
     DynamicJsonDocument doc(4096);
     if(deserializeJson(doc,http.getStream())==DeserializationError::Ok){
       track.isPlaying=doc["is_playing"]|false;
-      auto item=doc["item"];
+      JsonObjectConst item = doc["item"].as<JsonObjectConst>();
       if(!item.isNull()){
         String newId=item["id"]|"";
         track.trackName=item["name"]|"Unknown";
