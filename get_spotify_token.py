@@ -1,113 +1,96 @@
 #!/usr/bin/env python3
-"""
-╔══════════════════════════════════════════════════════════╗
-║  get_spotify_token.py                                    ║
-║  Run ONCE on your PC to get a Spotify refresh token      ║
-║  Paste the result into spotify_viz_wifi.ino              ║
-╚══════════════════════════════════════════════════════════╝
-
-Requirements:
-    pip install requests
-
-Steps:
-    1. Go to https://developer.spotify.com/dashboard
-    2. Create an app (any name)
-    3. Set Redirect URI to:  http://localhost:8888/callback
-    4. Copy Client ID and Client Secret below
-    5. Run this script — it opens your browser
-    6. Authorize — you'll be redirected to localhost (page won't load, that's fine)
-    7. Paste the FULL redirect URL when prompted
-    8. Copy the refresh_token into your .ino file
-"""
-
-import os
-import sys
-import json
+"""Authorize a personal CYD Visualizer and create an untracked Arduino header."""
 import base64
+import getpass
+import json
+import os
+from pathlib import Path
+import secrets
+import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 
-# ── Fill these in ──────────────────────────────────────────────
-CLIENT_ID     = "YOUR_CLIENT_ID"
-CLIENT_SECRET = "YOUR_CLIENT_SECRET"
-REDIRECT_URI  = "http://localhost:8888/callback"
-# ───────────────────────────────────────────────────────────────
-
+REDIRECT_URI = "http://127.0.0.1:8888/callback"
 SCOPES = "user-read-currently-playing user-read-playback-state"
+HEADER = Path(__file__).resolve().with_name("secrets.h")
+
+
+def authorization_url(client_id, state):
+    query = urllib.parse.urlencode({
+        "client_id": client_id, "response_type": "code",
+        "redirect_uri": REDIRECT_URI, "scope": SCOPES, "state": state,
+    })
+    return "https://accounts.spotify.com/authorize?" + query
+
+
+def callback_code(url, state):
+    parsed = urllib.parse.urlsplit(url)
+    if parsed._replace(query="").geturl() != REDIRECT_URI:
+        raise ValueError("Unexpected redirect address")
+    params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+    if params.get("state") != [state] or "error" in params:
+        raise ValueError("Authorization denied or state mismatch")
+    codes = params.get("code", [])
+    if len(codes) != 1 or not codes[0].strip():
+        raise ValueError("Expected one authorization code")
+    return codes[0]
+
+
+def exchange(client_id, secret, code):
+    auth = base64.b64encode(f"{client_id}:{secret}".encode()).decode()
+    data = urllib.parse.urlencode({
+        "grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT_URI,
+    }).encode()
+    request = urllib.request.Request(
+        "https://accounts.spotify.com/api/token", data=data,
+        headers={"Authorization": f"Basic {auth}", "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        payload = json.load(response)
+        token = payload.get('refresh_token') if isinstance(payload, dict) else None
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("Missing refresh token")
+    return token
+
+
+def write_header(path, client_id, secret, token):
+    fields = {"CLIENT_ID": client_id, "CLIENT_SECRET": secret, "REFRESH_TOKEN": token}
+    if not all(value and value.isascii() and value.isprintable() for value in fields.values()):
+        raise ValueError("Invalid credentials")
+    body = "#pragma once\n" + "".join(
+        f"#define {name} {json.dumps(value)}\n" for name, value in fields.items()
+    )
+    with open(path, "x", encoding="ascii", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        f.write(body)
+
 
 def main():
-    if CLIENT_ID == "YOUR_CLIENT_ID":
-        print("❌  Edit this script and fill in CLIENT_ID and CLIENT_SECRET first.")
-        sys.exit(1)
+    if HEADER.exists():
+        print("secrets.h already exists. Move it outside the project before regenerating.")
+        return 1
+    print(f"Register {REDIRECT_URI} in your Spotify app settings.")
+    client_id = input("Client ID: ").strip()
+    secret = getpass.getpass("Client secret: ").strip()
+    if not client_id or not secret:
+        print("Both fields are required.")
+        return 1
+    state = secrets.token_urlsafe(32)
+    url = authorization_url(client_id, state)
+    print("Authorize in your browser. The callback page may fail to load.")
+    if not webbrowser.open(url):
+        print("Open this URL in your browser:", url)
+    try:
+        redirected = getpass.getpass("Paste the full redirect URL (hidden): ").strip()
+        code = callback_code(redirected, state)
+        write_header(HEADER, client_id, secret, exchange(client_id, secret, code))
+    except (OSError, ValueError, urllib.error.URLError):
+        print("Setup failed. Check the callback, app credentials and connection, then retry.")
+        return 1
+    print("Created secrets.h beside the sketch. Keep the file and compiled firmware private.")
+    return 0
 
-    # Step 1: Build auth URL
-    params = {
-        "client_id":     CLIENT_ID,
-        "response_type": "code",
-        "redirect_uri":  REDIRECT_URI,
-        "scope":         SCOPES,
-    }
-    auth_url = "https://accounts.spotify.com/authorize?" + urllib.parse.urlencode(params)
-
-    print("\n🎵  Spotify Token Helper for CYD Visualizer")
-    print("─" * 50)
-    print("Opening browser for Spotify authorization...")
-    print(f"\nIf browser doesn't open, visit:\n  {auth_url}\n")
-    webbrowser.open(auth_url)
-
-    # Step 2: Get redirected URL from user
-    print("After authorizing, you'll be redirected to a localhost URL.")
-    print("The page won't load — that's expected.")
-    print("\nPaste the FULL URL from your browser's address bar:")
-    redirected = input("  > ").strip()
-
-    # Extract code
-    parsed = urllib.parse.urlparse(redirected)
-    code = urllib.parse.parse_qs(parsed.query).get("code", [None])[0]
-    if not code:
-        print("❌  Couldn't find 'code' in that URL. Try again.")
-        sys.exit(1)
-
-    # Step 3: Exchange code for tokens
-    credentials = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
-    data = urllib.parse.urlencode({
-        "grant_type":   "authorization_code",
-        "code":         code,
-        "redirect_uri": REDIRECT_URI,
-    }).encode()
-
-    req = urllib.request.Request(
-        "https://accounts.spotify.com/api/token",
-        data=data,
-        headers={
-            "Authorization": f"Basic {credentials}",
-            "Content-Type":  "application/x-www-form-urlencoded",
-        }
-    )
-
-    with urllib.request.urlopen(req) as resp:
-        tokens = json.loads(resp.read())
-
-    refresh_token = tokens.get("refresh_token", "")
-    access_token  = tokens.get("access_token",  "")
-
-    if not refresh_token:
-        print("❌  No refresh token in response:", tokens)
-        sys.exit(1)
-
-    print("\n" + "═" * 55)
-    print("✅  SUCCESS! Copy this into your .ino file:")
-    print("═" * 55)
-    print(f'\n#define REFRESH_TOKEN  "{refresh_token}"\n')
-    print("═" * 55)
-    print("\nAlso make sure these are set:")
-    print(f'  #define CLIENT_ID      "{CLIENT_ID}"')
-    print(f'  #define CLIENT_SECRET  "{CLIENT_SECRET}"')
-    print("\n" + "⚠️  SECURITY WARNING".center(55, "─"))
-    print("The refresh token doesn't expire (unless you revoke app access).")
-    print("Keep it secret — it gives access to your Spotify account.")
-    print("Do NOT commit this to version control or share it.\n")
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

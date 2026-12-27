@@ -52,27 +52,24 @@ No additional components required.
 
 ### 1. Spotify Developer Setup
 1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
-2. Create an app — set Redirect URI to `http://localhost:8888/callback`
+2. Create an app — set Redirect URI to `http://127.0.0.1:8888/callback`
 3. Note your **Client ID** and **Client Secret**
 
 ### 2. Get Your Refresh Token (once, on PC)
-```bash
-pip install requests   # if needed
-python get_spotify_token.py
-```
-Follow the prompts — it opens a browser, you authorize, paste the redirect URL back, and it outputs your `REFRESH_TOKEN`.
 
-### 3. Configure Credentials
-In `spotify_viz_wifi.ino`:
+Register `http://127.0.0.1:8888/callback` exactly in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). See [Spotify redirect rules](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri).
+
+From a terminal in the sketch folder, run `python get_spotify_token.py` with Python 3.10 or newer. Enter the client ID and secret when prompted. Authorize in the browser and paste the full redirect URL back into the hidden prompt. A blank or unreachable callback page is expected.
+
+The helper creates `secrets.h` next to the sketch. Git ignores this file. To regenerate it, first move the existing file outside the project. Keep that copy private. Never post the redirect URL, the header or a configured firmware binary.
+
+### 3. Configure Wi-Fi
+
+Use the device settings screen for Wi-Fi or append these optional defaults to your local `secrets.h` file.
+
 ```cpp
-#define CLIENT_ID      "your_client_id"
-#define CLIENT_SECRET  "your_client_secret"
-#define REFRESH_TOKEN  "your_refresh_token"
-```
-In `settings.h`:
-```cpp
-#define DEFAULT_SSID  "YourHomeNetwork"
-#define DEFAULT_PASS  "YourPassword"
+#define DEFAULT_SSID "YourNetworkName"
+#define DEFAULT_PASS "YourPassword"
 ```
 
 ### 4. Configure TFT_eSPI
@@ -184,11 +181,7 @@ cyd-spotify-visualizer/
 
 ## Security Note
 
-`secrets.h` (if you create one) and `spotify_tokens.txt` are in `.gitignore`. **Never commit your Client Secret or Refresh Token to a public repo.** The credentials in `spotify_viz_wifi.ino` are placeholders — fill them in locally after cloning.
-
-Consider moving credentials to a separate `secrets.h` file (not tracked by git) if you plan to share or fork this project.
-
----
+The helper reads credentials interactively. Only use it on your own trusted computer. Configured builds contain the credentials even when the source header is ignored by Git.
 
 ## Troubleshooting
 
@@ -197,7 +190,7 @@ Consider moving credentials to a separate `secrets.h` file (not tracked by git) 
 | Blank or white screen | Check `User_Setup.h` in TFT_eSPI — must define `ILI9341_DRIVER` |
 | Upload fails | Hold BOOT button on CYD during upload |
 | No track response | Start Spotify playback first; wait ~3 seconds |
-| Token refresh fails | Re-run `get_spotify_token.py` and update `REFRESH_TOKEN` |
+| Token refresh fails | Move the old header outside the project, rerun the helper and rebuild |
 | Wi-Fi won't connect | Ensure network is 2.4GHz — ESP32 does not support 5GHz |
 | Scrambled display | Only one `#define *_DRIVER` should be uncommented in `User_Setup.h` |
 
@@ -224,7 +217,7 @@ Yes. Keep your Client Secret and Refresh Token out of git (see *Security Note*).
 
 ## Roadmap
 
-- [ ] `secrets.h` pattern for credential separation
+- [x] `secrets.h` pattern for credential separation
 - [ ] Fallback BPM/key source for Spotify apps without Audio Features access
 - [ ] Album art fetch and display
 - [ ] NTP sync to reduce long-session progress drift

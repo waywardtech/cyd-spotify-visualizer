@@ -14,8 +14,8 @@
  *
  *  Setup:
  *    1. Fill DEFAULT_SSID / DEFAULT_PASS in settings.h
- *    2. Fill CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN below
- *    3. Run get_spotify_token.py on PC once to get REFRESH_TOKEN
+ *    2. Register http://127.0.0.1:8888/callback in your Spotify app
+ *    3. Run get_spotify_token.py on PC to create local secrets.h
  *    4. Flash to CYD — tap gear to change Wi-Fi any time
  *
  *  Libraries: TFT_eSPI · XPT2046_Touchscreen · ArduinoJson
@@ -34,9 +34,13 @@
 // ═══════════════════════════════════════════════════════════════
 //  SPOTIFY CREDENTIALS
 // ═══════════════════════════════════════════════════════════════
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
 #define CLIENT_ID      "YOUR_SPOTIFY_CLIENT_ID"
 #define CLIENT_SECRET  "YOUR_SPOTIFY_CLIENT_SECRET"
 #define REFRESH_TOKEN  "YOUR_REFRESH_TOKEN"
+#endif
 
 // ═══════════════════════════════════════════════════════════════
 //  HARDWARE

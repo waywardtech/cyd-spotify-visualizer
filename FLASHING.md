@@ -13,54 +13,20 @@
 
 ## Step 1: Get Your Spotify Refresh Token
 
-**Run this ONCE on your PC** (in any terminal/PowerShell):
+Register `http://127.0.0.1:8888/callback` exactly in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). See [Spotify redirect rules](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri).
 
-```bash
-cd path/to/cyd-spotify-visualizer
-python get_spotify_token.py
-```
+From a terminal in the sketch folder, run `python get_spotify_token.py` with Python 3.10 or newer. Enter the client ID and secret when prompted. Authorize in the browser and paste the full redirect URL back into the hidden prompt. A blank or unreachable callback page is expected.
 
-**First, edit the script** with your Spotify credentials:
-1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
-2. Create an app (if you haven't already)
-3. Set Redirect URI to: `http://localhost:8888/callback`
-4. Copy **Client ID** and **Client Secret**
-5. Edit `get_spotify_token.py`, fill in these values at the top
-6. Save and run the script
+The helper creates `secrets.h` next to the sketch. Git ignores this file. To regenerate it, first move the existing file outside the project. Keep that copy private. Never post the redirect URL, the header or a configured firmware binary.
 
-The script will:
-- Open your browser for authorization
-- Ask you to paste the redirect URL from your browser's address bar
-- Output your **REFRESH_TOKEN** (keep this safe!)
+## Step 2. Configure Wi-Fi
 
----
-
-## Step 2: Configure Credentials in Arduino IDE
-
-### Update Spotify Credentials
-
-Open `spotify_viz_wifi.ino` and find the credentials section (around line 30):
+Use the device settings screen for Wi-Fi or append these optional defaults to your local `secrets.h` file.
 
 ```cpp
-#define CLIENT_ID      "YOUR_SPOTIFY_CLIENT_ID"
-#define CLIENT_SECRET  "YOUR_SPOTIFY_CLIENT_SECRET"
-#define REFRESH_TOKEN  "YOUR_REFRESH_TOKEN"
+#define DEFAULT_SSID "YourNetworkName"
+#define DEFAULT_PASS "YourPassword"
 ```
-
-Replace with your actual values from Step 1.
-
-### Update WiFi Credentials
-
-Open `settings.h` and find (around line 13):
-
-```cpp
-#define DEFAULT_SSID  "YourHomeSSID"
-#define DEFAULT_PASS  "YourHomePassword"
-```
-
-Replace with your home WiFi network details.
-
----
 
 ## Step 3: Configure TFT_eSPI Library
 
@@ -186,7 +152,7 @@ Check the **status indicator** (tiny LED in top-right):
 - 🟢 **Green** = Playing music
 
 **Troubleshooting**:
-- Verify REFRESH_TOKEN is correct in `spotify_viz_wifi.ino`
+- Verify REFRESH_TOKEN is correct in `secrets.h`
 - Ensure you're logged into Spotify on your phone/PC
 - Start playback, then power on CYD (give it 3-5 seconds)
 
@@ -249,14 +215,14 @@ Cycles visualization mode
 
 ### WiFi Won't Connect
 
-- Check SSID/password spelling in `settings.h`
+- Check SSID/password spelling on the device or in `secrets.h`
 - Verify your WiFi network is 2.4GHz (CYD doesn't support 5GHz)
 - Try using the gear icon to re-enter credentials
 
 ### Spotify Won't Sync
 
 - Check that Spotify is actually playing on your phone/PC
-- Verify REFRESH_TOKEN in `spotify_viz_wifi.ino`
+- Verify REFRESH_TOKEN in `secrets.h`
 - Look at HUD status indicator (should be green if connected)
 - Open Control Panel (menu button) → Spotify Account → Reconnect
 
