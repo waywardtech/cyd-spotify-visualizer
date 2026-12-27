@@ -45,35 +45,26 @@ The CYD synthesises a musically-correct spectrum from:
 1. Go to **https://developer.spotify.com/dashboard**
 2. Log in → **Create App**
 3. Name: anything (e.g. "CYD Visualizer")
-4. Redirect URI: `http://localhost:8888/callback`
+4. Redirect URI: `http://127.0.0.1:8888/callback`
 5. APIs: check "Web API"
 6. Copy **Client ID** and **Client Secret**
 
 ### 2. Get Your Refresh Token (PC, run once)
 
-```bash
-pip install requests   # only if requests isn't installed
-python get_spotify_token.py
-```
+Register `http://127.0.0.1:8888/callback` exactly in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). See [Spotify redirect rules](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri).
 
-- Edit the script first with your Client ID + Secret
-- It opens a browser → log in → authorize
-- Paste the redirect URL back → get your `REFRESH_TOKEN`
-- The refresh token **doesn't expire** unless you revoke access
+From a terminal in the sketch folder, run `python get_spotify_token.py` with Python 3.10 or newer. Enter the client ID and secret when prompted. Authorize in the browser and paste the full redirect URL back into the hidden prompt. A blank or unreachable callback page is expected.
 
-### 3. Fill In Your Credentials
+The helper creates `secrets.h` next to the sketch. Git ignores this file. To regenerate it, first move the existing file outside the project. Keep that copy private. Never post the redirect URL, the header or a configured firmware binary.
 
-Open `spotify_viz_wifi.ino` and fill in the top section:
+### 3. Configure Wi-Fi
+
+Use the device settings screen for Wi-Fi or append these optional defaults to your local `secrets.h` file.
 
 ```cpp
-#define WIFI_SSID        "YourNetworkName"
-#define WIFI_PASS        "YourPassword"
-#define CLIENT_ID        "abc123..."
-#define CLIENT_SECRET    "xyz789..."
-#define REFRESH_TOKEN    "AQD..."
+#define DEFAULT_SSID "YourNetworkName"
+#define DEFAULT_PASS "YourPassword"
 ```
-
----
 
 ## Libraries Required
 

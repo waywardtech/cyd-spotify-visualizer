@@ -11,8 +11,12 @@
 // ── Compiled-in defaults (home network fallback) ─────────────
 // Tip: change SAVED_SSID/PASS via the cogwheel to use test networks.
 // The device always tries NVS first; these are the safety net.
+#ifndef DEFAULT_SSID
 #define DEFAULT_SSID  "YourHomeSSID"
+#endif
+#ifndef DEFAULT_PASS
 #define DEFAULT_PASS  "YourHomePassword"
+#endif
 
 // ── NVS namespace ─────────────────────────────────────────────
 #define NVS_NS        "wifi_cfg"
